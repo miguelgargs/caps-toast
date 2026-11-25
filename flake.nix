@@ -1,38 +1,36 @@
 {
-  description = "caps-toast, a tool to display changes in the CAPS LOCK mode in the middle of the screen.";
+  description = "Rust development shell";
+
   inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     fenix = {
       url = "github:nix-community/fenix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nixpkgs.url = "nixpkgs/nixos-unstable";
   };
 
-  outputs =
+  outputs = { self, nixpkgs, fenix }:
+    let
+      system = "x86_64-linux";
+      pkgs = nixpkgs.legacyPackages.${system};
+      fenixPkgs = fenix.packages.${system};
+
+      toolchain = fenixPkgs.complete.withComponents [
+        "cargo"
+        "clippy"
+        "rust-src"
+        "rustc"
+        "rustfmt"
+      ];
+    in
     {
-      self,
-      fenix,
-      nixpkgs,
-    }:
-    {
-      packages.x86_64-linux.default = fenix.packages.x86_64-linux.minimal.toolchain;
-      nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
-        system = "x86_64-linux";
-        modules = [
-          ({ pkgs, ... }: {
-            nixpkgs.overlays = [ fenix.overlays.default ];
-            environment.systemPackages = [
-              (pkgs.fenix.complete.withComponents [
-                "cargo"
-                "clippy"
-                "rust-src"
-                "rustc"
-                "rustfmt"
-              ])
-              pkgs.rust-analyzer-nightly
-            ];
-          })
+      devShells.${system}.default = pkgs.mkShell {
+        packages = [
+          toolchain
+          fenixPkgs.rust-analyzer
         ];
+
+        RUST_SRC_PATH = "${toolchain}/lib/rustlib/src/rust/library";
       };
     };
 }
