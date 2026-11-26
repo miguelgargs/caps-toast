@@ -22,6 +22,18 @@
         "rustc"
         "rustfmt"
       ];
+
+      # Libraries that iced/winit load at runtime.
+      runtimeLibs = with pkgs; [
+        wayland
+        libxkbcommon
+        vulkan-loader
+        libGL
+        xorg.libX11
+        xorg.libXcursor
+        xorg.libXi
+        xorg.libXrandr
+      ];
     in
     {
       devShells.${system}.default = pkgs.mkShell {
@@ -31,6 +43,7 @@
         ];
 
         RUST_SRC_PATH = "${toolchain}/lib/rustlib/src/rust/library";
+        LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath runtimeLibs;
       };
     };
 }
