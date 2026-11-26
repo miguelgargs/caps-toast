@@ -5,6 +5,7 @@ use iced::{
 };
 use std::process::Command;
 use regex::Regex;
+use evdev::{Device, LedCode, EventSummary};
 
 #[derive(Default)]
 struct CapsLockStatus {
@@ -72,8 +73,21 @@ pub fn get_capslock_status() -> CapsLockStatus {
 
 pub fn main() -> iced::Result {
     // read the status of CapsLock from the system
-    let status = get_capslock_status();
-    println!("{}", status.value);
+    // let status = get_capslock_status();
+    // println!("{}", status.value);
+
+    let mut device = Device::open("/dev/input/by-id/usb-Gaming_KB_Gaming_KB-event-kbd").unwrap();
+    loop {
+        for event in device.fetch_events().unwrap() {
+            match event.destructure() {
+                EventSummary::Led(ev, LedCode::LED_CAPSL, 1) => {println!("{}", "CAPSLOCK ENABLED");},
+                EventSummary::Led(ev, LedCode::LED_CAPSL, 0) => {println!("{}", "CAPSLOCK DISABLED");},
+                _ => {},
+            }
+        }
+    }
+
+
     iced::application(
         CapsLockStatus::default,
         CapsLockStatus::update,
