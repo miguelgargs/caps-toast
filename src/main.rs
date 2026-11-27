@@ -36,9 +36,9 @@ impl CapsLockStatus {
         Subscription::run(get_keyboard_events)
     }
 
-    fn view(&self) -> Column<Message> {
+    fn view(&self) -> Column<'_, Message> {
         // we are cloning this (prob a bad idea)
-        let counter: text::Text = text(self.value.clone());
+        let counter = text(self.value.as_str());
         let bordered_box: container::Container<'_, Message, _> = container(counter)
             .padding(10)
             .center(800)
