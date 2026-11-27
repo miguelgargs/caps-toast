@@ -1,11 +1,13 @@
+use evdev::{Device, EventSummary, LedCode};
+use iced::futures::{SinkExt, Stream};
 use iced::{
     Settings,
     widget::{Column, button, column, container, text},
     window,
 };
-use std::process::Command;
+use iced::{Subscription, stream};
 use regex::Regex;
-use evdev::{Device, LedCode, EventSummary};
+use std::process::Command;
 
 #[derive(Default)]
 struct CapsLockStatus {
@@ -30,6 +32,10 @@ impl CapsLockStatus {
         }
     }
 
+    fn subscription(&self) -> Subscription<Message> {
+        Subscription::run(get_keyboard_events)
+    }
+
     fn view(&self) -> Column<Message> {
         // we are cloning this (prob a bad idea)
         let counter: text::Text = text(self.value.clone());
@@ -42,6 +48,26 @@ impl CapsLockStatus {
 
         interface // returns interface
     }
+}
+
+fn get_keyboard_events() -> impl Stream<Item = Message> {
+    stream::channel(32, async |mut output| {
+        let device = Device::open("/dev/input/by-id/usb-Gaming_KB_Gaming_KB-event-kbd").unwrap();
+
+        let mut events = device.into_event_stream().unwrap();
+
+        loop {
+            let event = events.next_event().await.unwrap();
+            let message = match event.destructure() {
+                EventSummary::Led(_, LedCode::LED_CAPSL, 1) => Message::Enable,
+                EventSummary::Led(_, LedCode::LED_CAPSL, 0) => Message::Disable,
+                _ => continue,
+            };
+            if output.send(message).await.is_err() {
+                break;
+            }
+        }
+    })
 }
 
 pub fn get_capslock_status() -> CapsLockStatus {
@@ -59,40 +85,33 @@ pub fn get_capslock_status() -> CapsLockStatus {
         Some(caps) => caps[1].to_string(),
         None => {
             println!("No match!");
-            return CapsLockStatus {value: String::from("UNKNOWN")};
+            return CapsLockStatus {
+                value: String::from("UNKNOWN"),
+            };
         }
     };
     let mask = u32::from_str_radix(&mask_text, 16).unwrap();
 
     match mask {
-        0x02 => CapsLockStatus { value: String::from("DISABLED") },
-        0x03 => CapsLockStatus { value: String::from("ENABLED") },
-        _ => CapsLockStatus { value: String::from("UNKNOWN")},
+        0x02 => CapsLockStatus {
+            value: String::from("DISABLED"),
+        },
+        0x03 => CapsLockStatus {
+            value: String::from("ENABLED"),
+        },
+        _ => CapsLockStatus {
+            value: String::from("UNKNOWN"),
+        },
     }
 }
 
 pub fn main() -> iced::Result {
-    // read the status of CapsLock from the system
-    // let status = get_capslock_status();
-    // println!("{}", status.value);
-
-    let mut device = Device::open("/dev/input/by-id/usb-Gaming_KB_Gaming_KB-event-kbd").unwrap();
-    loop {
-        for event in device.fetch_events().unwrap() {
-            match event.destructure() {
-                EventSummary::Led(ev, LedCode::LED_CAPSL, 1) => {println!("{}", "CAPSLOCK ENABLED");},
-                EventSummary::Led(ev, LedCode::LED_CAPSL, 0) => {println!("{}", "CAPSLOCK DISABLED");},
-                _ => {},
-            }
-        }
-    }
-
-
     iced::application(
         CapsLockStatus::default,
         CapsLockStatus::update,
         CapsLockStatus::view,
     )
+    .subscription(CapsLockStatus::subscription)
     .window(iced::window::Settings {
         size: iced::Size::new(350.0, 50.0),
         resizable: false,
@@ -100,5 +119,4 @@ pub fn main() -> iced::Result {
         ..Default::default()
     })
     .run()
-    // iced::run(CapsLockStatus::update, CapsLockStatus::view)
 }
