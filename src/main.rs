@@ -76,12 +76,11 @@ fn get_keyboard_events() -> impl Stream<Item = Message> {
 
     };
 
-    println!("Keyboard name: {}", keyboard_name.display());
+    println!("/dev/input path: {}", keyboard_name.display());
 
-        
     stream::channel(32, async |mut output| {
-        // let device = Device::open("/dev/input/by-id/usb-Gaming_KB_Gaming_KB-event-kbd").unwrap();
         let device = Device::open(keyboard_name).unwrap();
+        println!("We successfully read events");
 
         let mut events = device.into_event_stream().unwrap();
 
