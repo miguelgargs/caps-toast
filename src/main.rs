@@ -52,8 +52,12 @@ impl CapsLockStatus {
 
 fn get_keyboard_events() -> impl Stream<Item = Message> {
     // first determine which one is the keyboard and use it inside the stream
-    let devices_list = evdev::enumerate();
+    let mut devices_list = evdev::enumerate();
         println!("obtained list of devices!");
+        // how to check if iterator is empty?
+        if devices_list.next().is_none() {
+            println!("No devices found. Are you running with 'sudo' rights?");
+        }
         for (path, device) in devices_list {
             let name = device.name().unwrap();
             println!("{}\t{name}", path.display());
@@ -71,6 +75,8 @@ fn get_keyboard_events() -> impl Stream<Item = Message> {
         None => panic!("No keyboard found, aborting!"),
 
     };
+
+    println!("Keyboard name: {}", keyboard_name.display());
 
         
     stream::channel(32, async |mut output| {
