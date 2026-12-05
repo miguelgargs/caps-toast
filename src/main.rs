@@ -52,28 +52,25 @@ impl CapsLockStatus {
 
 fn get_keyboard_events() -> impl Stream<Item = Message> {
     // first determine which one is the keyboard and use it inside the stream
-    let mut devices_list = evdev::enumerate();
-        println!("obtained list of devices!");
-        // how to check if iterator is empty?
-        for (path, device) in devices_list {
-            let name = device.name().unwrap();
-            println!("{}\t{name}", path.display());
-        }
-        // if devices_list.next().is_none() {
-        //     println!("No devices found. Are you running with 'sudo' rights?");
-        // }
-        println!("printed list of devices");
+    let mut devices_list = evdev::enumerate().peekable(); // we make the iterator peekable
+    if devices_list.peek().is_none() {
+        println!("No devices found. Are you running with 'sudo' rights?");
+    }
+    println!("obtained list of devices!");
+    // how to check if iterator is empty?
+    for (path, device) in &mut devices_list {
+        // this call moves the iterator and takes ownership of it
+        let name = device.name().unwrap();
+        println!("{}\t{name}", path.display());
+    }
+    println!("printed list of devices");
 
     // we are using a closure here (anonymous function): |(_, dasdf)| etc
     let keyboard_name = match evdev::enumerate().find(|(_, device)| {
-        device.name()
-            .unwrap_or("")
-            .to_lowercase()
-            .contains("kb") // this should be keyboard, Keyboard, KB, whatever
+        device.name().unwrap_or("").to_lowercase().contains("kb") // this should be keyboard, Keyboard, KB, whatever
     }) {
         Some((path, _)) => path,
         None => panic!("No keyboard found, aborting!"),
-
     };
 
     println!("/dev/input path: {}", keyboard_name.display());
@@ -134,20 +131,19 @@ pub fn get_capslock_status() -> CapsLockStatus {
 }
 
 pub fn main() -> iced::Result {
-     iced::application(
-         CapsLockStatus::default,
-         CapsLockStatus::update,
-         CapsLockStatus::view,
-     )
-     .subscription(CapsLockStatus::subscription)
-     .window(iced::window::Settings {
-         size: iced::Size::new(350.0, 50.0),
-         resizable: false,
-         decorations: true,
-         ..Default::default()
-     })
-     .run()
-
+    iced::application(
+        CapsLockStatus::default,
+        CapsLockStatus::update,
+        CapsLockStatus::view,
+    )
+    .subscription(CapsLockStatus::subscription)
+    .window(iced::window::Settings {
+        size: iced::Size::new(350.0, 50.0),
+        resizable: false,
+        decorations: true,
+        ..Default::default()
+    })
+    .run()
 }
 
 // pub fn main() {
