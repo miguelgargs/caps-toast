@@ -133,24 +133,24 @@ pub fn get_capslock_status() -> CapsLockStatus {
     }
 }
 
-// pub fn main() -> iced::Result {
-    // iced::application(
-    //     CapsLockStatus::default,
-    //     CapsLockStatus::update,
-    //     CapsLockStatus::view,
-    // )
-    // .subscription(CapsLockStatus::subscription)
-    // .window(iced::window::Settings {
-    //     size: iced::Size::new(350.0, 50.0),
-    //     resizable: false,
-    //     decorations: true,
-    //     ..Default::default()
-    // })
-    // .run()
+pub fn main() -> iced::Result {
+     iced::application(
+         CapsLockStatus::default,
+         CapsLockStatus::update,
+         CapsLockStatus::view,
+     )
+     .subscription(CapsLockStatus::subscription)
+     .window(iced::window::Settings {
+         size: iced::Size::new(350.0, 50.0),
+         resizable: false,
+         decorations: true,
+         ..Default::default()
+     })
+     .run()
 
-// }
-
-pub fn main() {
-    println!("is this even doing something...?");
-    get_keyboard_events();
 }
+
+// pub fn main() {
+//     println!("is this even doing something...?");
+//     get_keyboard_events();
+// }
