@@ -55,13 +55,13 @@ fn get_keyboard_events() -> impl Stream<Item = Message> {
     let mut devices_list = evdev::enumerate();
         println!("obtained list of devices!");
         // how to check if iterator is empty?
-        if devices_list.next().is_none() {
-            println!("No devices found. Are you running with 'sudo' rights?");
-        }
         for (path, device) in devices_list {
             let name = device.name().unwrap();
             println!("{}\t{name}", path.display());
         }
+        // if devices_list.next().is_none() {
+        //     println!("No devices found. Are you running with 'sudo' rights?");
+        // }
         println!("printed list of devices");
 
     // we are using a closure here (anonymous function): |(_, dasdf)| etc
@@ -69,7 +69,7 @@ fn get_keyboard_events() -> impl Stream<Item = Message> {
         device.name()
             .unwrap_or("")
             .to_lowercase()
-            .contains("keyboard")
+            .contains("kb") // this should be keyboard, Keyboard, KB, whatever
     }) {
         Some((path, _)) => path,
         None => panic!("No keyboard found, aborting!"),
