@@ -1,20 +1,27 @@
 use evdev::{Device, EventSummary, LedCode, enumerate};
 use iced::futures::{SinkExt, Stream};
 use iced::{
-    Settings,
     widget::{Column, button, column, container, text},
     window,
 };
+use iced_layershell::application;
+use iced_layershell::to_layer_message;
+use iced_layershell::reexport::Anchor;
+
 use iced::{Subscription, stream};
+use iced_layershell::settings::LayerShellSettings;
 use regex::Regex;
 use std::process::Command;
+use iced_layershell::Settings;
 
 #[derive(Default)]
 struct CapsLockStatus {
     value: String,
 }
 
-#[derive(Debug, Clone, Copy)]
+
+#[to_layer_message]
+#[derive(Debug, Clone)]
 enum Message {
     Enable,
     Disable,
@@ -29,6 +36,7 @@ impl CapsLockStatus {
             Message::Disable => {
                 self.value = String::from("DISABLED");
             }
+            _ => {}
         }
     }
 
@@ -54,7 +62,7 @@ fn get_keyboard_events() -> impl Stream<Item = Message> {
     // first determine which one is the keyboard and use it inside the stream
     let mut devices_list = evdev::enumerate().peekable(); // we make the iterator peekable
     if devices_list.peek().is_none() {
-        println!("No devices found. Are you running with 'sudo' rights?");
+        println!("No devices found. Did you run setup.sh?");
     }
     println!("obtained list of devices!");
     // how to check if iterator is empty?
@@ -130,17 +138,21 @@ pub fn get_capslock_status() -> CapsLockStatus {
     }
 }
 
-pub fn main() -> iced::Result {
-    iced::application(
+pub fn main() -> iced_layershell::Result {
+    application(
         CapsLockStatus::default,
+        "caps-lock-status",
         CapsLockStatus::update,
         CapsLockStatus::view,
     )
     .subscription(CapsLockStatus::subscription)
-    .window(iced::window::Settings {
-        size: iced::Size::new(350.0, 50.0),
-        resizable: false,
-        decorations: true,
+    .settings(Settings {
+        layer_settings: LayerShellSettings {
+            size: Some((0, 400)),
+            exclusive_zone: 0,
+            anchor: Anchor::Bottom | Anchor::Left | Anchor::Right,
+            ..Default::default()
+        },
         ..Default::default()
     })
     .run()
