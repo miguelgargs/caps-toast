@@ -14,7 +14,6 @@ use regex::Regex;
 use std::process::Command;
 use iced_layershell::Settings;
 
-#[derive(Default)]
 struct CapsLockStatus {
     value: String,
 }
@@ -28,6 +27,11 @@ enum Message {
 }
 
 impl CapsLockStatus {
+    fn default() -> Self {
+        Self {
+            value: String::from("DISABLED"),
+        }
+    }
     fn update(&mut self, message: Message) {
         match message {
             Message::Enable => {
@@ -46,16 +50,23 @@ impl CapsLockStatus {
 
     fn view(&self) -> Column<'_, Message> {
         // we are cloning this (prob a bad idea)
-        let counter = text(self.value.as_str());
-        let bordered_box: container::Container<'_, Message, _> = container(counter)
+        let text_label = text(self.value.as_str());
+        let bordered_box: container::Container<'_, Message, _> = container(text_label)
             .padding(10)
-            .center(800)
-            .style(container::rounded_box)
+            .center(400)
+            .style(container::transparent)
             .into();
         let interface = column![bordered_box];
 
         interface
     }
+
+    fn style(&self, theme: &iced::Theme) -> iced::theme::Style {
+    iced::theme::Style {
+        background_color: iced::Color::TRANSPARENT,
+        text_color: theme.palette().text,
+    }
+}
 }
 
 fn get_keyboard_events() -> impl Stream<Item = Message> {
@@ -148,17 +159,13 @@ pub fn main() -> iced_layershell::Result {
     .subscription(CapsLockStatus::subscription)
     .settings(Settings {
         layer_settings: LayerShellSettings {
-            size: Some((0, 400)),
+            size: Some((0, 100)),
             exclusive_zone: 0,
             anchor: Anchor::Bottom | Anchor::Left | Anchor::Right,
             ..Default::default()
         },
         ..Default::default()
     })
+    .style(CapsLockStatus::style)
     .run()
 }
-
-// pub fn main() {
-//     println!("is this even doing something...?");
-//     get_keyboard_events();
-// }
