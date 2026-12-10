@@ -1,23 +1,19 @@
-use evdev::{Device, EventSummary, LedCode, enumerate};
+use evdev::{Device, EventSummary, LedCode};
 use iced::futures::{SinkExt, Stream};
-use iced::{
-    widget::{Column, button, column, container, text},
-    window,
-};
+use iced::widget::{container, text};
 use iced_layershell::application;
+use iced_layershell::reexport::{Anchor, Layer};
 use iced_layershell::to_layer_message;
-use iced_layershell::reexport::Anchor;
 
-use iced::{Subscription, stream};
+use iced::{Border, Color, Element, Length, Subscription, stream};
+use iced_layershell::Settings;
 use iced_layershell::settings::LayerShellSettings;
 use regex::Regex;
 use std::process::Command;
-use iced_layershell::Settings;
 
 struct CapsLockStatus {
     value: String,
 }
-
 
 #[to_layer_message]
 #[derive(Debug, Clone)]
@@ -48,25 +44,30 @@ impl CapsLockStatus {
         Subscription::run(get_keyboard_events)
     }
 
-    fn view(&self) -> Column<'_, Message> {
-        // we are cloning this (prob a bad idea)
-        let text_label = text(self.value.as_str());
-        let bordered_box: container::Container<'_, Message, _> = container(text_label)
-            .padding(10)
-            .center(400)
-            .style(container::transparent)
-            .into();
-        let interface = column![bordered_box];
-
-        interface
+    fn view(&self) -> Element<'_, Message> {
+        container(
+            container(text(&self.value).size(24))
+                .padding([6, 12])
+                .style(|_theme| container::Style {
+                    border: Border {
+                        width: 2.0,
+                        radius: 8.0.into(),
+                        color: Color::WHITE,
+                    },
+                    ..Default::default()
+                }),
+        )
+        .center(Length::Fill)
+        .style(container::transparent)
+        .into()
     }
 
     fn style(&self, theme: &iced::Theme) -> iced::theme::Style {
-    iced::theme::Style {
-        background_color: iced::Color::TRANSPARENT,
-        text_color: theme.palette().text,
+        iced::theme::Style {
+            background_color: iced::Color::TRANSPARENT,
+            text_color: theme.palette().text,
+        }
     }
-}
 }
 
 fn get_keyboard_events() -> impl Stream<Item = Message> {
@@ -114,41 +115,6 @@ fn get_keyboard_events() -> impl Stream<Item = Message> {
     })
 }
 
-pub fn get_capslock_status() -> CapsLockStatus {
-    let output = Command::new("sh")
-        .args(["-c", "xset q | grep 'LED mask'"])
-        .output()
-        .expect("failed to run sh");
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let trimmed = stdout.trim();
-
-    println!("{}", trimmed);
-    // now we need to parse the value from the string
-    let re = Regex::new(r"LED mask:\s+([0-9a-fA-F]+)").unwrap();
-    let mask_text = match re.captures(trimmed) {
-        Some(caps) => caps[1].to_string(),
-        None => {
-            println!("No match!");
-            return CapsLockStatus {
-                value: String::from("UNKNOWN"),
-            };
-        }
-    };
-    let mask = u32::from_str_radix(&mask_text, 16).unwrap();
-
-    match mask {
-        0x02 => CapsLockStatus {
-            value: String::from("DISABLED"),
-        },
-        0x03 => CapsLockStatus {
-            value: String::from("ENABLED"),
-        },
-        _ => CapsLockStatus {
-            value: String::from("UNKNOWN"),
-        },
-    }
-}
-
 pub fn main() -> iced_layershell::Result {
     application(
         CapsLockStatus::default,
@@ -159,9 +125,11 @@ pub fn main() -> iced_layershell::Result {
     .subscription(CapsLockStatus::subscription)
     .settings(Settings {
         layer_settings: LayerShellSettings {
-            size: Some((0, 100)),
+            anchor: Anchor::Top,
+            layer: Layer::Overlay,
+            size: Some((250, 60)),
+            margin: (20, 0, 0, 0),
             exclusive_zone: 0,
-            anchor: Anchor::Bottom | Anchor::Left | Anchor::Right,
             ..Default::default()
         },
         ..Default::default()
