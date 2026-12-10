@@ -1,18 +1,35 @@
 use evdev::{Device, EventSummary, LedCode};
 use iced::futures::{SinkExt, Stream};
+use iced::time::{self, Duration, Instant};
 use iced::widget::{container, text};
 use iced_layershell::application;
 use iced_layershell::reexport::{Anchor, Layer};
 use iced_layershell::to_layer_message;
 
-use iced::{Border, Color, Element, Length, Subscription, stream};
+use iced::{Animation, Border, Color, Element, Length, Subscription, Task, stream};
 use iced_layershell::Settings;
 use iced_layershell::settings::LayerShellSettings;
-use regex::Regex;
-use std::process::Command;
+
+const VISIBLE_DURATION: Duration = Duration::from_secs(1);
+const FADE_DURATION: Duration = Duration::from_millis(500);
+const FRAME_INTERVAL: Duration = Duration::from_millis(16);
+
+#[derive(Debug, Clone, Copy, Default)]
+enum AnimationState {
+    #[default]
+    Hidden,
+    Visible {
+        deadline: Instant,
+    },
+    FadingOut {
+        started_at: Instant,
+        opacity: f32,
+    },
+}
 
 struct CapsLockStatus {
     value: String,
+    animation: AnimationState,
 }
 
 #[to_layer_message]
@@ -20,39 +37,145 @@ struct CapsLockStatus {
 enum Message {
     Enable,
     Disable,
+    Animation(AnimationMessage),
+}
+
+#[to_layer_message]
+#[derive(Debug, Clone)]
+enum AnimationMessage {
+    ShowToast,
+    StartFade(Instant),
+    Tick,
 }
 
 impl CapsLockStatus {
     fn default() -> Self {
         Self {
             value: String::from("DISABLED"),
+            animation: AnimationState::Hidden,
         }
     }
-    fn update(&mut self, message: Message) {
+
+    fn opacity(&self) -> f32 {
+        match self.animation {
+            AnimationState::Hidden => 0.0,
+            AnimationState::Visible { .. } => 1.0,
+            AnimationState::FadingOut { opacity, .. } => opacity,
+        }
+    }
+
+fn update(&mut self, message: Message) -> Task<Message> {
+    match message {
+        Message::Enable => {
+            self.value = String::from("ENABLED");
+
+            return self
+                .update_animation(AnimationMessage::ShowToast)
+                .map(Message::Animation);
+        }
+
+        Message::Disable => {
+            self.value = String::from("DISABLED");
+
+            return self
+                .update_animation(AnimationMessage::ShowToast)
+                .map(Message::Animation);
+        }
+
+        Message::Animation(message) => {
+            return self
+                .update_animation(message)
+                .map(Message::Animation);
+        }
+
+        _ => {}
+    }
+
+    Task::none()
+}
+
+    fn update_animation(&mut self, message: AnimationMessage) -> Task<AnimationMessage> {
         match message {
-            Message::Enable => {
-                self.value = String::from("ENABLED");
+            AnimationMessage::ShowToast => {
+                let deadline = Instant::now() + VISIBLE_DURATION;
+
+                self.animation = AnimationState::Visible { deadline };
+
+                return Task::perform(
+                    async move {
+                        tokio::time::sleep_until(deadline.into()).await;
+                        deadline
+                    },
+                    AnimationMessage::StartFade,
+                );
             }
-            Message::Disable => {
-                self.value = String::from("DISABLED");
+
+            AnimationMessage::StartFade(deadline) => {
+                if let AnimationState::Visible {
+                    deadline: current_deadline,
+                } = self.animation
+                {
+                    if deadline == current_deadline {
+                        self.animation = AnimationState::FadingOut {
+                            started_at: Instant::now(),
+                            opacity: 1.0,
+                        };
+                    }
+                }
             }
+
+            AnimationMessage::Tick => {
+                if let AnimationState::FadingOut {
+                    started_at,
+                    ref mut opacity,
+                } = self.animation
+                {
+                    let progress = started_at.elapsed().as_secs_f32() / FADE_DURATION.as_secs_f32();
+
+                    *opacity = (1.0 - progress).clamp(0.0, 1.0);
+
+                    if progress >= 1.0 {
+                        self.animation = AnimationState::Hidden;
+                    }
+                }
+            }
+
             _ => {}
+        }
+
+        Task::none()
+    }
+
+    fn animation_subscription(&self) -> Subscription<AnimationMessage> {
+        match self.animation {
+            AnimationState::FadingOut { .. } => {
+                time::every(FRAME_INTERVAL).map(|_| AnimationMessage::Tick)
+            }
+
+            _ => Subscription::none(),
         }
     }
 
     fn subscription(&self) -> Subscription<Message> {
-        Subscription::run(get_keyboard_events)
+        Subscription::batch([
+            Subscription::run(get_keyboard_events),
+            self.animation_subscription().map(Message::Animation),
+        ])
     }
 
     fn view(&self) -> Element<'_, Message> {
+        let color = Color {
+            a: self.opacity(),
+            ..Color::WHITE
+        };
         container(
-            container(text(&self.value).size(24))
+            container(text(&self.value).size(24).color(color))
                 .padding([6, 12])
-                .style(|_theme| container::Style {
+                .style(move |_theme| container::Style {
                     border: Border {
                         width: 2.0,
                         radius: 8.0.into(),
-                        color: Color::WHITE,
+                        color: color,
                     },
                     ..Default::default()
                 }),
@@ -130,6 +253,7 @@ pub fn main() -> iced_layershell::Result {
             size: Some((250, 60)),
             margin: (20, 0, 0, 0),
             exclusive_zone: 0,
+            events_transparent: true,
             ..Default::default()
         },
         ..Default::default()
