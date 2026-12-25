@@ -2,10 +2,10 @@
 name = "caps-toast"
 version = "0.1.0"
 edition = "2024"
+description = "A Wayland overlay that shows changes to the Caps Lock state"
 
 [dependencies]
-evdev = {version = "0.13.2", features = ["tokio"] }
+evdev = { version = "0.13.2", features = ["tokio"] }
 iced = { version = "0.14.0", features = ["tokio"] }
-regex = "1.13.2"
 iced_layershell = "0.14.2"
 tokio = { version = "1.54.1", features = ["time"] }
